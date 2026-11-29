@@ -1,0 +1,474 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#10131c">
+<title>1 из 8 миллиардов</title>
+<script src="https://telegram.org/js/telegram-web-app.js"></script>
+<style>
+*{box-sizing:border-box}
+body{margin:0;background:#10131c;color:#f4f5fa;font-family:Arial,sans-serif}
+header{background:#171c29;padding:18px;position:sticky;top:0;z-index:5}
+h1{font-size:22px;margin:0 0 5px}
+main{max-width:680px;margin:auto;padding:14px 13px 100px}
+.panel{background:#1b2232;border:1px solid #2a3449;border-radius:16px;padding:15px;margin-bottom:12px}
+h2{font-size:17px;margin:0 0 12px}
+.muted{color:#aab4c8;font-size:12px;line-height:1.5}
+.big{font-size:25px;font-weight:bold}
+.stats{display:grid;grid-template-columns:repeat(2,1fr);gap:9px}
+.stat{background:#252e42;padding:10px;border-radius:11px}
+.stat small{display:block;color:#aab4ca;margin-bottom:7px}
+.bar{height:6px;background:#3a455d;border-radius:9px;margin-top:8px;overflow:hidden}
+.bar i{display:block;height:100%;background:#76d6a1}
+.row{display:flex;justify-content:space-between;align-items:center;gap:8px;padding:10px 0;border-bottom:1px solid #30394c}
+.row:last-child{border:0}
+.row small{display:block;color:#aab4c8;margin-top:4px}
+button{border:0;border-radius:10px;padding:11px;background:#657cf4;color:white;font-weight:bold;font-size:13px;cursor:pointer}
+button:disabled{opacity:.35}
+.actions{display:grid;grid-template-columns:repeat(2,1fr);gap:8px}
+.actions button{background:#2c3851;text-align:left}
+.primary{background:#657cf4}
+.red{background:#a84255}
+.green{background:#267c60}
+.gray{background:#39445a}
+.tabs{position:fixed;bottom:0;left:0;right:0;background:#171c29;border-top:1px solid #30394c;display:flex;padding:7px 2px calc(7px + env(safe-area-inset-bottom));z-index:10}
+.tabs button{background:transparent;color:#aeb8ce;padding:8px 2px;font-size:10px;flex:1}
+.tabs button.active{color:#91a4ff}
+.log{font-size:13px;line-height:1.5;padding:9px 0;border-bottom:1px solid #30394c}
+input{width:100%;padding:11px;border-radius:10px;border:1px solid #39445b;background:#252e42;color:white}
+</style>
+</head>
+<body>
+<header>
+<h1>🌍 1 из 8 миллиардов</h1>
+<div class="muted" id="header">Твоя история начинается</div>
+</header>
+<main id="app"></main>
+<nav class="tabs">
+<button id="tab-home" onclick="tab('home')">🏠<br>Жизнь</button>
+<button id="tab-career" onclick="tab('career')">💼<br>Карьера</button>
+<button id="tab-people" onclick="tab('people')">❤️<br>Люди</button>
+<button id="tab-world" onclick="tab('world')">✈️<br>Мир</button>
+<button id="tab-items" onclick="tab('items')">🎒<br>Вещи</button>
+<button id="tab-history" onclick="tab('history')">📖<br>История</button>
+</nav>
+<script>
+const $=id=>document.getElementById(id);
+const rnd=(a,b)=>Math.floor(Math.random()*(b-a+1))+a;
+const pick=a=>a[Math.floor(Math.random()*a.length)];
+const clamp=(n)=>Math.max(0,Math.min(100,n));
+const cash=n=>Math.round(n).toLocaleString("ru-RU")+" ₽";
+
+function createGame(){
+let gender=pick(["Мужчина","Женщина"]);
+return {
+name:pick(gender==="Мужчина"
+?["Александр","Максим","Даниил","Илья","Артём","Михаил"]
+:["Анна","Мария","София","Алиса","Екатерина","Виктория"]),
+gender,age:0,year:2026,alive:true,
+country:"Россия",city:"Москва",
+difficulty:pick(["Лёгкая","Обычная","Сложная"]),
+money:5000,health:100,happy:70,energy:100,
+intellect:35,fitness:40,looks:50,
+education:"Нет образования",job:"Безработный",
+salary:0,experience:0,partner:null,
+children:[],friends:[],inventory:[],business:null,
+history:[],achievements:[],tab:"home",
+lastEvent:"Ты появился на свет."
+};
+}
+let g;
+try{
+g=JSON.parse(localStorage.getItem("life8_save"))||createGame();
+if(!g||!g.name||!Array.isArray(g.history))g=createGame();
+}catch(e){g=createGame()}
+
+function save(){
+try{localStorage.setItem("life8_save",JSON.stringify(g))}catch(e){}
+}
+function record(text){
+g.lastEvent=text;
+g.history.unshift({year:g.year,age:g.age,text});
+if(g.history.length>250)g.history.pop();
+save();
+}
+function notify(text){record(text);render()}
+function tab(t){g.tab=t;save();render()}
+function alive(){
+if(!g.alive){alert("Эта жизнь завершена.");return false}
+return true;
+}
+function button(text,action,cls=""){
+return `<button class="${cls}" onclick="${action}" ${g.alive?"":"disabled"}>${text}</button>`;
+}
+function stat(name,value,emoji){
+return `<div class="stat"><small>${emoji} ${name}</small><b>${Math.round(value)}/100</b><div class="bar"><i style="width:${clamp(value)}%"></i></div></div>`;
+}
+function row(name,detail,action){
+return `<div class="row"><div><b>${name}</b><small>${detail}</small></div>${action||""}</div>`;
+}
+
+function render(){
+$("header").textContent=`${g.name} · ${g.age} лет · ${g.city}, ${g.country}`;
+document.querySelectorAll(".tabs button").forEach(x=>x.classList.remove("active"));
+$("tab-"+g.tab)?.classList.add("active");
+if(!g.alive){
+$("app").innerHTML=`<div class="panel"><div class="big">🕊️ История завершена</div><p class="muted">${g.name} прожил ${g.age} лет.</p>${button("Начать новую жизнь","newLife()","primary")}</div>${historyPanel()}`;
+return;
+}
+let pages={home:homePage,career:careerPage,people:peoplePage,world:worldPage,items:itemsPage,history:historyPage};
+$("app").innerHTML=(pages[g.tab]||homePage)();
+}
+
+function homePage(){
+return `
+<div class="panel">
+<h2>👤 Твоя жизнь</h2>
+<div class="big">${g.name}</div>
+<p class="muted">${g.gender} · ${g.age} лет · ${g.year} год</p>
+<p class="muted">📍 ${g.city}, ${g.country}</p>
+<p class="muted">🎲 Сложность: ${g.difficulty}</p>
+${row("💰 Деньги",cash(g.money))}
+${row("💼 Работа",g.job)}
+${row("💵 Зарплата в год",cash(g.salary))}
+</div>
+<div class="panel">
+<h2>📊 Характеристики</h2>
+<div class="stats">
+${stat("Здоровье",g.health,"❤️")}
+${stat("Счастье",g.happy,"😊")}
+${stat("Энергия",g.energy,"⚡")}
+${stat("Интеллект",g.intellect,"🧠")}
+${stat("Форма",g.fitness,"💪")}
+${stat("Внешность",g.looks,"✨")}
+</div>
+</div>
+<div class="panel">
+<h2>🎯 Действия</h2>
+<div class="actions">
+${button("📚 Учиться","action('study')")}
+${button("🏋️ Спорт","action('sport')")}
+${button("😴 Отдыхать","action('rest')")}
+${button("💼 Подработка","action('work')")}
+${button("🩺 Здоровье","action('health')")}
+${button("🎨 Хобби","action('hobby')")}
+${button("🗣️ Общаться","action('social')")}
+${button("🛌 Спать","action('sleep')")}
+</div>
+</div>
+<div class="panel">
+<h2>📅 Следующий год</h2>
+<p class="muted">Зарплата, расходы, возраст и случайные события обновятся.</p>
+${button("⏩ Прожить следующий год","nextYear()","primary")}
+</div>
+<div class="panel"><h2>Последнее событие</h2><p class="muted">${g.lastEvent}</p></div>
+<div class="panel"><h2>🏆 Достижения</h2>${g.achievements.map(x=>row("🏅 "+x,"Получено")).join("")||"Пока нет достижений."}</div>`;
+}
+
+function action(type){
+if(!alive())return;
+if(type!=="rest"&&type!=="sleep"&&g.energy<8){
+notify("Ты слишком устал. Отдохни или поспи.");return;
+}
+let messages={
+study:["Ты занимался учёбой.",()=>{g.intellect=clamp(g.intellect+5);g.energy-=12}],
+sport:["Ты занимался спортом.",()=>{g.fitness=clamp(g.fitness+6);g.health=clamp(g.health+2);g.energy-=15}],
+rest:["Ты отдохнул.",()=>{g.energy=clamp(g.energy+25);g.happy=clamp(g.happy+5)}],
+work:["Ты подработал и заработал 3 000 ₽.",()=>{g.money+=3000;g.energy-=20}],
+health:["Ты позаботился о здоровье.",()=>{g.health=clamp(g.health+10);g.money-=1000;g.energy-=5}],
+hobby:["Ты посвятил время хобби.",()=>{g.happy=clamp(g.happy+10);g.energy-=5}],
+social:["Ты пообщался с людьми.",()=>{g.happy=clamp(g.happy+7);g.energy-=5}],
+sleep:["Ты хорошо выспался.",()=>{g.energy=100;g.health=clamp(g.health+3)}]
+};
+let a=messages[type];a[1]();g.energy=clamp(g.energy);
+record(a[0]);render();
+}
+
+const jobs=[
+["Курьер",18000,0,16],["Продавец",26000,15,18],
+["Официант",30000,15,18],["Офисный сотрудник",42000,30,18],
+["Учитель",55000,50,21],["Инженер",70000,55,21],
+["Программист",90000,60,18],["Врач",105000,70,24],
+["Юрист",95000,65,23],["Руководитель",130000,65,28]
+];
+
+function careerPage(){
+return `<div class="panel"><h2>🎓 Образование</h2>
+<p class="muted">Сейчас: ${g.education}</p>
+${button("Закончить школу","education('Школьное образование',0)")}
+${button("Университет · 20 000 ₽","education('Высшее образование',20000)")}
+${button("Профессиональные курсы · 8 000 ₽","education('Профессиональные курсы',8000)")}
+</div>
+<div class="panel"><h2>💼 Профессии</h2>
+${jobs.map((j,i)=>row(j[0],`${cash(j[1])} в год · интеллект ${j[2]}+ · возраст ${j[3]}+`,button("Устроиться",`getJob(${i})`))).join("")}
+</div>
+<div class="panel"><h2>📈 Текущая работа</h2>
+<p><b>${g.job}</b></p><p class="muted">Зарплата: ${cash(g.salary)} в год · опыт: ${g.experience} лет</p>
+${button("Уволиться","quitJob()","red")}
+${button("Попросить повышение","promotion()","green")}
+</div>
+<div class="panel"><h2>🏢 Бизнес</h2>
+${g.business?`<p>${g.business.name}</p><p class="muted">Прибыль: ${cash(g.business.profit)} в год</p>${button("Развивать · 20 000 ₽","developBusiness()")}`:`<p class="muted">Открой собственное дело.</p>${button("Открыть бизнес · 100 000 ₽","openBusiness()")}`}
+</div>`;
+}
+function education(name,cost){
+if(!alive())return;
+if(g.age<6){notify("Сначала нужно немного подрасти.");return}
+if(g.money<cost){notify("Недостаточно денег.");return}
+g.money-=cost;g.education=name;g.intellect=clamp(g.intellect+15);
+notify("Ты получил образование: "+name+".");
+}
+function getJob(i){
+if(!alive())return;
+let j=jobs[i];
+if(g.age<j[3]||g.intellect<j[2]){notify("Пока не хватает возраста или интеллекта.");return}
+if(["Учитель","Инженер","Врач","Юрист"].includes(j[0])&&g.education!=="Высшее образование"){
+notify("Для этой работы нужно высшее образование.");return}
+g.job=j[0];g.salary=j[1];g.experience=0;
+notify("Ты устроился на работу: "+j[0]+".");
+}
+function quitJob(){
+if(!alive())return;
+g.job="Безработный";g.salary=0;g.experience=0;notify("Ты уволился.");
+}
+function promotion(){
+if(!alive())return;
+if(g.salary===0){notify("Сначала найди работу.");return}
+if(g.experience<2){notify("Нужно проработать хотя бы два года.");return}
+g.salary=Math.round(g.salary*1.2);g.experience=0;
+notify("Тебя повысили! Зарплата увеличилась на 20%.");
+}
+function openBusiness(){
+if(!alive())return;
+if(g.age<18||g.money<100000){notify("Нужно быть старше 18 лет и иметь 100 000 ₽.");return}
+g.money-=100000;g.business={name:pick(["Кофейня","Магазин","Студия дизайна","Мастерская"]),profit:20000};
+notify("Ты открыл собственный бизнес!");
+}
+function developBusiness(){
+if(!alive())return;
+if(!g.business||g.money<20000){notify("Не хватает денег.");return}
+g.money-=20000;g.business.profit=Math.round(g.business.profit*1.35);
+notify("Твой бизнес вырос!");
+}
+
+function peoplePage(){
+return `<div class="panel"><h2>❤️ Отношения</h2>
+${g.partner?`
+<div class="big">💕 ${g.partner.name}</div>
+<p class="muted">${g.partner.status} · вместе ${g.partner.years} лет</p>
+<p>Близость: ${g.partner.love}/100</p><div class="bar"><i style="width:${clamp(g.partner.love)}%"></i></div>
+${button("💐 Подарок · 3 000 ₽","gift()")}
+${button("🍽️ Свидание · 2 000 ₽","date()")}
+${button("💍 Предложение","marry()")}
+${button("💔 Расстаться","breakup()","red")}
+`:`<p class="muted">У тебя пока нет партнёра.</p>${button("Познакомиться","meet()","primary")}`}
+</div>
+<div class="panel"><h2>👶 Дети</h2>
+<p>Детей: ${g.children.length}</p>
+${g.children.map(c=>row("👶 "+c.name,c.age+" лет")).join("")||"Детей пока нет."}
+${g.partner?button("Завести ребёнка · 10 000 ₽","baby()"):""}
+</div>
+<div class="panel"><h2>🧑‍🤝‍🧑 Друзья</h2>
+<p>Друзей: ${g.friends.length}</p>
+${button("Завести друга","friend()")}
+${g.friends.map(n=>row("🧑 "+n,"Твой друг")).join("")}
+</div>`;
+}
+function meet(){
+if(!alive())return;
+if(g.age<16){notify("Для романтических знакомств нужно подрасти.");return}
+if(g.partner){notify("У тебя уже есть партнёр.");return}
+g.partner={name:pick(["Алексей","Екатерина","Дмитрий","Ольга","Артём","Виктория","Иван","Елена"]),years:0,love:35,status:"Встречаетесь"};
+notify("Ты познакомился с "+g.partner.name+". Между вами появилась симпатия!");
+}
+function gift(){
+if(!alive()||!g.partner)return;
+if(g.money<3000){notify("Не хватает денег на подарок.");return}
+g.money-=3000;g.partner.love=clamp(g.partner.love+15);
+notify("Партнёр обрадовался подарку!");
+}
+function date(){
+if(!alive()||!g.partner)return;
+if(g.money<2000){notify("Не хватает денег на свидание.");return}
+g.money-=2000;g.partner.love=clamp(g.partner.love+12);g.happy=clamp(g.happy+5);
+notify("Вы прекрасно провели время вместе!");
+}
+function marry(){
+if(!alive()||!g.partner)return;
+if(g.partner.love<65){notify("Сначала укрепите отношения.");return}
+g.partner.status="В браке";notify("Вы поженились! Теперь вы семья.");
+}
+function breakup(){
+if(!alive()||!g.partner)return;
+g.partner=null;g.happy=clamp(g.happy-15);notify("Вы расстались.");
+}
+function baby(){
+if(!alive()||!g.partner)return;
+if(g.age<18||g.money<10000||g.children.length>=5){
+notify("Нужны возраст от 18 лет, деньги и свободное место в семье.");return}
+g.money-=10000;
+g.children.push({name:pick(["Миша","Саша","Лиза","Маша","Артём","Ева"]),age:0});
+notify("В твоей семье появился ребёнок!");
+}
+function friend(){
+if(!alive())return;
+let n=pick(["Никита","Полина","Егор","Дарья","Марк","Вера","Кирилл","Арина"]);
+if(g.friends.includes(n)){notify("Ты уже знаком с этим человеком.");return}
+g.friends.push(n);g.happy=clamp(g.happy+5);notify("Ты подружился с "+n+".");
+}
+
+const places=[
+["Россия","Санкт-Петербург",5000],["Россия","Казань",4000],
+["Италия","Рим",45000],["Италия","Милан",47000],
+["Франция","Париж",55000],["Япония","Токио",85000],
+["Турция","Стамбул",30000],["США","Нью-Йорк",110000],
+["Испания","Барселона",50000],["Египет","Каир",35000],
+["Германия","Берлин",45000],["ОАЭ","Дубай",60000]
+];
+function worldPage(){
+return `<div class="panel"><h2>🌍 Где ты сейчас?</h2>
+<div class="big">📍 ${g.city}</div><p class="muted">${g.country}</p>
+</div><div class="panel"><h2>✈️ Путешествия</h2>
+${places.map((p,i)=>row(p[1],`${p[0]} · ${cash(p[2])}`,button("Поехать",`travel(${i})`))).join("")}
+</div>`;
+}
+function travel(i){
+if(!alive())return;
+let p=places[i];
+if(g.money<p[2]){notify("Недостаточно денег для путешествия.");return}
+g.money-=p[2];g.country=p[0];g.city=p[1];g.happy=clamp(g.happy+15);
+notify("Ты отправился в путешествие: "+p[1]+", "+p[0]+"!");
+}
+
+const shop=[
+["Телефон",15000,"📱"],["Компьютер",60000,"💻"],
+["Велосипед",12000,"🚲"],["Машина",500000,"🚗"],
+["Книга",1000,"📕"],["Спортивная форма",5000,"👟"],
+["Дом",2500000,"🏠"],["Гитара",18000,"🎸"],
+["Планшет",30000,"📲"],["Кроссовки",7000,"👟"]
+];
+function itemsPage(){
+return `<div class="panel"><h2>🛍️ Магазин</h2>
+<p class="muted">Деньги: ${cash(g.money)}</p>
+${shop.map((p,i)=>row(p[2]+" "+p[0],cash(p[1]),button("Купить",`buy(${i})`))).join("")}
+</div><div class="panel"><h2>🎒 Инвентарь</h2>
+${g.inventory.map((x,i)=>row(x.name,cash(x.price),button("Использовать",`useItem(${i})`)+button("Продать",`sellItem(${i})`,"gray")).join("")||"Инвентарь пуст."}
+</div>`;
+}
+function buy(i){
+if(!alive())return;
+let p=shop[i];
+if(g.money<p[1]){notify("Не хватает денег.");return}
+g.money-=p[1];g.inventory.push({name:p[0],price:p[1]});
+notify("Ты купил: "+p[0]+".");
+}
+function useItem(i){
+if(!alive())return;
+let x=g.inventory[i];if(!x)return;
+if(x.name==="Книга")g.intellect=clamp(g.intellect+5);
+else if(x.name==="Спортивная форма"||x.name==="Велосипед")g.fitness=clamp(g.fitness+5);
+else if(x.name==="Кроссовки")g.looks=clamp(g.looks+5);
+else g.happy=clamp(g.happy+3);
+g.inventory.splice(i,1);
+notify("Ты использовал предмет: "+x.name+".");
+}
+function sellItem(i){
+if(!alive())return;
+let x=g.inventory[i];if(!x)return;
+g.money+=Math.round(x.price*.5);g.inventory.splice(i,1);
+notify("Ты продал предмет: "+x.name+".");
+}
+
+function historyPanel(){
+return `<div class="panel"><h2>📖 Летопись</h2>
+${g.history.map(e=>`<div class="log"><span class="muted">${e.year} год · ${e.age} лет</span><br>${e.text}</div>`).join("")||"История пока пуста."}
+</div>`;
+}
+function historyPage(){
+return `${historyPanel()}
+<div class="panel"><h2>💾 Сохранение</h2>
+<p class="muted">Игра автоматически сохраняется в браузере на этом устройстве.</p>
+${button("📥 Скачать копию","exportSave()","green")}
+<button class="gray" onclick="document.getElementById('importFile').click()">📤 Загрузить копию</button>
+<input id="importFile" type="file" accept=".json,application/json" onchange="importSave(event)">
+${button("🔄 Начать новую жизнь","newLife()","red")}
+</div>`;
+}
+
+function randomEvent(){
+let difficult=g.difficulty==="Сложная"?1.5:g.difficulty==="Лёгкая"?.7:1;
+let events=[
+()=>{let n=rand(1000,7000);g.money+=n;return "Ты получил неожиданный денежный подарок: "+cash(n)+"!"},
+()=>{g.health=clamp(g.health-rand(3,10)*difficult);return "Ты заболел. Здоровье ухудшилось."},
+()=>{g.happy=clamp(g.happy+rand(5,15));return "В твоей жизни произошло радостное событие!"},
+()=>{let n=rand(1000,5000)*difficult;g.money-=n;return "Возникли непредвиденные расходы: "+cash(n)+"."},
+()=>{g.intellect=clamp(g.intellect+3);return "Ты узнал что-то новое и стал умнее."},
+()=>{g.fitness=clamp(g.fitness+3);return "Ты стал немного сильнее."},
+()=>{g.happy=clamp(g.happy-8);return "Ты пережил непростой период."}
+];
+return pick(events)();
+}
+function nextYear(){
+if(!alive())return;
+g.age++;g.year++;
+g.energy=clamp(g.energy+30);
+if(g.salary>0){g.money+=g.salary;g.experience++}
+if(g.age>=18){
+let expenses=rand(3000,9000)*(g.difficulty==="Сложная"?1.4:1);
+g.money-=expenses;
+}
+if(g.business)g.money+=g.business.profit;
+if(g.partner){
+g.partner.years++;
+if(g.partner.love<30&&Math.random()<.2){g.partner=null;record("Ваши отношения закончились.");}
+}
+g.children.forEach(c=>c.age++);
+if(g.age>60)g.health=clamp(g.health-rand(1,3));
+if(g.age>75)g.health=clamp(g.health-rand(2,5));
+if(g.age>90)g.health=clamp(g.health-rand(3,8));
+let event=randomEvent();
+record("Наступил "+g.year+" год. Тебе "+g.age+" лет. "+event);
+if(g.age===18&&!g.achievements.includes("Совершеннолетие"))g.achievements.push("Совершеннолетие");
+if(g.money>=1000000&&!g.achievements.includes("Миллионер"))g.achievements.push("Миллионер");
+if(g.children.length>0&&!g.achievements.includes("Родитель"))g.achievements.push("Родитель");
+if(g.health<=0){
+g.alive=false;record("Твоя жизнь завершилась в возрасте "+g.age+" лет.");
+}else if(g.age>105||(g.age>85&&Math.random()<.12)){
+g.alive=false;record("Твоя жизнь завершилась в возрасте "+g.age+" лет.");
+}
+save();render();
+}
+
+function exportSave(){
+let blob=new Blob([JSON.stringify(g,null,2)],{type:"application/json"});
+let url=URL.createObjectURL(blob);
+let a=document.createElement("a");a.href=url;a.download="life8-save.json";a.click();
+URL.revokeObjectURL(url);
+}
+function importSave(event){
+let file=event.target.files[0];if(!file)return;
+let reader=new FileReader();
+reader.onload=()=>{
+try{
+let data=JSON.parse(reader.result);
+if(!data.name||!Array.isArray(data.history))throw new Error("Неверный файл");
+g=data;save();render();alert("Сохранение загружено!");
+}catch(e){alert("Не удалось загрузить сохранение.");}
+};
+reader.readAsText(file);
+}
+function newLife(){
+if(!confirm("Начать новую жизнь? Старый прогресс будет заменён."))return;
+g=createGame();record("Ты появился на свет. Началась новая жизнь.");render();
+}
+
+try{
+let tg=window.Telegram?.WebApp;
+if(tg){tg.ready();tg.expand();tg.setHeaderColor("#171c29");tg.setBackgroundColor("#10131c")}
+}catch(e){}
+if(!g.history.length)record("Ты появился на свет. Началась новая жизнь.");
+render();
+</script>
+</body>
+</html>
