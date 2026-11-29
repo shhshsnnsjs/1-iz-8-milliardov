@@ -1,4 +1,3 @@
-# 1-iz-8-milliardov
 
 <!DOCTYPE html>
 <html lang="ru">
@@ -640,4 +639,3 @@ boot();
 </script>
 </body>
 </html>
-
